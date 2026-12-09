@@ -28,6 +28,16 @@ A password-protected web app for chatting with the project's CodeOptimizer, BugS
    python app.py
    ```
 
+## Available agents
+
+| Agent | Purpose | Example request |
+| --- | --- | --- |
+| CodeOptimizer | Refactors code for performance and readability | "Improve this Python function and explain the changes." |
+| BugSleuth | Finds and explains bugs and logical errors | "Trace why this Flask route returns the wrong result." |
+| UIDesigner | Creates intuitive interface and experience ideas | "Suggest a clean responsive layout for this dashboard." |
+| DocGenius | Writes documentation and API specifications | "Document this endpoint and include request examples." |
+| TestPilot | Creates unit, integration, and end-to-end tests | "Generate tests for this login function." |
+
 ## Deploy and add it to your GitHub profile
 
 1. Push this project to a GitHub repository you own.
