@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101522">
+  <title>My AI Agents</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #101522; color: #eef2ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at top, #222c46, #101522 60%); }
+    main { width: min(100%, 760px); border: 1px solid #35405a; border-radius: 20px; background: #171e2d; box-shadow: 0 24px 80px #080b1280; overflow: hidden; }
+    header { padding: 28px 32px 20px; border-bottom: 1px solid #30394e; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.5rem, 5vw, 2rem); }
+    header p, .muted { color: #a7b0c5; margin: 0; }
+    form, .chat { padding: 24px 32px 32px; }
+    label { display: block; margin: 0 0 8px; font-weight: 650; }
+    input, select, textarea { width: 100%; padding: 12px 14px; color: #eef2ff; background: #101522; border: 1px solid #46516b; border-radius: 10px; font: inherit; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid #8e9cff; outline-offset: 2px; }
+    textarea { min-height: 110px; resize: vertical; }
+    .field { margin-bottom: 18px; }
+    button { border: 0; border-radius: 10px; background: #8998ff; color: #101522; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .error { min-height: 1.4em; margin: 12px 0 0; color: #ff9aab; }
+    .topline { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+    .topline form { padding: 0; }
+    .topline button { padding: 8px 12px; }
+    #conversation { display: grid; gap: 14px; margin: 24px 0; }
+    .bubble { white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px 16px; border-radius: 12px; line-height: 1.55; }
+    .user { background: #252f47; }
+    .assistant { background: #20283a; border: 1px solid #35405a; }
+    .bubble strong { display: block; margin-bottom: 6px; color: #b7c0ff; font-size: .85rem; }
+    @media (max-width: 520px) { body { padding: 12px; } header, form, .chat { padding-left: 20px; padding-right: 20px; } }
+  </style>
+</head>
+<body>
+<main>
+  {% if authenticated %}
+  <header class="topline">
+    <div><h1>My AI Agents</h1><p>Choose an agent and start a conversation.</p></div>
+    <form action="/logout" method="post"><button type="submit">Sign out</button></form>
+  </header>
+  <section class="chat">
+    <div class="field">
+      <label for="agent">Agent</label>
+      <select id="agent">
+        {% for agent in agents %}
+        <option value="{{ agent.name }}">{{ agent.name }} — {{ agent.persona }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div id="conversation" aria-live="polite"></div>
+    <form id="chat-form">
+      <div class="field">
+        <label for="message">Your message</label>
+        <textarea id="message" maxlength="4000" required placeholder="What would you like help with?"></textarea>
+      </div>
+      <button id="send" type="submit">Send message</button>
+      <p id="error" class="error" role="status"></p>
+    </form>
+  </section>
+  <script>
+    const form = document.querySelector("#chat-form");
+    const message = document.querySelector("#message");
+    const send = document.querySelector("#send");
+    const error = document.querySelector("#error");
+    const conversation = document.querySelector("#conversation");
+
+    function addBubble(label, text, kind) {
+      const bubble = document.createElement("div");
+      bubble.className = `bubble ${kind}`;
+      const heading = document.createElement("strong");
+      heading.textContent = label;
+      const content = document.createElement("span");
+      content.textContent = text;
+      bubble.append(heading, content);
+      conversation.append(bubble);
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const prompt = message.value.trim();
+      if (!prompt) return;
+      error.textContent = "";
+      send.disabled = true;
+      addBubble("You", prompt, "user");
+      message.value = "";
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ agent: document.querySelector("#agent").value, message: prompt })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "The request failed.");
+        addBubble(document.querySelector("#agent").value, result.reply, "assistant");
+      } catch (err) {
+        error.textContent = err.message || "Could not reach the server.";
+      } finally {
+        send.disabled = false;
+        message.focus();
+      }
+    });
+  </script>
+  {% else %}
+  <header><h1>My AI Agents</h1><p>Sign in to chat with your agents.</p></header>
+  <form id="login-form">
+    <div class="field">
+      <label for="password">App password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button id="login" type="submit">Sign in</button>
+    <p id="error" class="error" role="status"></p>
+  </form>
+  <script>
+    document.querySelector("#login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = document.querySelector("#login");
+      const error = document.querySelector("#error");
+      button.disabled = true;
+      error.textContent = "";
+      try {
+        const response = await fetch("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: document.querySelector("#password").value })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Sign in failed.");
+        window.location.reload();
+      } catch (err) {
+        error.textContent = err.message || "Could not reach the server.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+  {% endif %}
+</main>
+</body>
+</html>
